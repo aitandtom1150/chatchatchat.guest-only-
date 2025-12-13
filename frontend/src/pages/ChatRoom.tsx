@@ -27,7 +27,7 @@ function MessageBubble({ me, msg }: { me: boolean; msg: ChatMessage }) {
     <div
       style={{
         display: "flex",
-        justifyContent: me ? "flex-end" : "flex-start",
+        justifyContent: me ? "flex-start" : "flex-end",
       }}
     >
       <div
