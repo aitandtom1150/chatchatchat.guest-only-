@@ -27,7 +27,7 @@ function MessageBubble({ me, msg }: { me: boolean; msg: ChatMessage }) {
     <div
       style={{
         display: "flex",
-        justifyContent: me ? "flex-start" : "flex-end",
+        justifyContent: me ? "flex-end" : "flex-start",
       }}
     >
       <div
@@ -78,43 +78,48 @@ export default function ChatRoom() {
     sendMessage,
     messages,
     systemLogs,
+    mySocketId,
   } = useSocket();
 
   const [hover, setHover] = useState(false);
-
-  <button
-    onMouseEnter={() => setHover(true)}
-    onMouseLeave={() => setHover(false)}
-    style={{
-      padding: "8px 15px",
-      borderRadius: 8,
-      background: hover ? "#eee" : "white",
-      transition: "0.2s",
-    }}
-  >
-    ← Rooms
-  </button>;
+  const isHidden = roomName === "******";
+  const [showRoomName, setShowRoomName] = useState(!isHidden); // sync กับ URL
 
   const [text, setText] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
 
-  // current username heuristic:
-  const currentUsername = useMemo(() => {
-    return sessionStorage.getItem("chatchatchat.username") || presetName || "";
-  }, [presetName]);
+  // sync showRoomName กับ URL
+  useEffect(() => {
+    setShowRoomName(!isHidden);
+  }, [isHidden]);
 
   // join / resume logic
   useEffect(() => {
     if (!roomName) return;
+    
+    // ถ้า URL เป็น ****** ให้ใช้ชื่อห้องจริงจาก sessionStorage หรือ room state
+    let realRoomName: string;
+    if (roomName === "******") {
+      // ลองหาชื่อห้องจริงจาก sessionStorage หรือ room state
+      const lastRoom = sessionStorage.getItem("chatchatchat.lastRoom");
+      realRoomName = lastRoom || room || "";
+      // ถ้ายังไม่มีชื่อห้องจริง ให้ไม่ joinRoom (รอให้มีก่อน)
+      if (!realRoomName) {
+        return;
+      }
+    } else {
+      realRoomName = roomName;
+    }
+    
     const lastRoom = sessionStorage.getItem("chatchatchat.lastRoom");
-    if (lastRoom && lastRoom === roomName) {
+    if (lastRoom && lastRoom === realRoomName) {
       resume();
     } else {
-      joinRoom(roomName, presetName);
+      joinRoom(realRoomName, presetName);
     }
     // don't leave on cleanup (so resume works)
-  }, [roomName, presetName, joinRoom, resume]);
+  }, [roomName, room, presetName, joinRoom, resume]);
 
   // auto scroll เมื่อ messages / systemLogs เปลี่ยน
   useEffect(() => {
@@ -177,7 +182,76 @@ export default function ChatRoom() {
         >
           DISCONNECT
         </button>
-        <div style={{ fontWeight: 700, color: "white", }}>room : {room || roomName}</div>
+        <div style={{ fontWeight: 700, color: "white", display: "flex", alignItems: "center", gap: 8 }}>
+          room : {showRoomName ? (room || (roomName && roomName !== "******" ? roomName : "")) : "******"}
+        </div>
+        <button
+          onClick={() => {
+            const newShowState = !showRoomName;
+            setShowRoomName(newShowState);
+            
+            // เปลี่ยน URL ตามสถานะการแสดงชื่อห้อง
+            const currentRoom = room || (roomName && roomName !== "******" ? roomName : "") || sessionStorage.getItem("chatchatchat.lastRoom") || "";
+            if (currentRoom && currentRoom !== "******") {
+              const newUrl = newShowState 
+                ? `/chat/${currentRoom}` 
+                : `/chat/******`;
+              nav(newUrl, { replace: true }); // ใช้ replace เพื่อไม่ให้เพิ่ม history
+            }
+          }}
+          style={{
+            padding: "6px 8px",
+            borderRadius: 6,
+            border: "none",
+            cursor: "pointer",
+            background: "transparent",
+            color: "white",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: 0.7,
+            transition: "opacity 0.2s",
+            width: 28,
+            height: 28,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.opacity = "1";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.opacity = "0.7";
+          }}
+          title={showRoomName ? "ซ่อนชื่อห้อง" : "แสดงชื่อห้อง"}
+        >
+          {showRoomName ? (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          ) : (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          )}
+        </button>
         <div style={{ marginLeft: "auto", fontSize: 12, opacity: 0.8 , color: "white",}}>
           {connected ? "● online" : "… reconnecting"}
         </div>
@@ -201,9 +275,8 @@ export default function ChatRoom() {
         ))}
 
         {messages.map((m, i) => {
-          const me =
-            (m as any).isMine === true ||
-            (!!currentUsername && m.username === currentUsername);
+          // ใช้ socket.id (userId) เปรียบเทียบแทน username
+          const me = mySocketId ? m.userId === mySocketId : false;
           return <MessageBubble key={`m-${i}`} me={me} msg={m} />;
         })}
 

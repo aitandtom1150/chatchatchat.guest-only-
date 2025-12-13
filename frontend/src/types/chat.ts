@@ -13,4 +13,5 @@ export type SystemEvent =
 export interface RoomInfo {
   room: string;
   users: string[];
+  socketId?: string; // socket.id ที่ server ส่งกลับมา
 }

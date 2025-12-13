@@ -39,6 +39,8 @@ export default function Home() {
               borderRadius: 16,
               border: "none",
               outline: "none",
+              background: "#454545",
+              color: "white",
             }}
           />
           <input
@@ -51,6 +53,8 @@ export default function Home() {
               borderRadius: 16,
               border: "none",
               outline: "none",
+              background: "#454545",
+              color: "white",
             }}
           />
           <button

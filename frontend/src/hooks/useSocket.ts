@@ -33,19 +33,11 @@ export function useSocket() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [systemLogs, setSystemLogs] = useState<SystemEvent[]>([]);
   const [roomInfo, setRoomInfo] = useState<RoomInfo | null>(null);
+  const [mySocketId, setMySocketId] = useState<string>(""); // เก็บ socket.id ของตัวเอง
 
   useEffect(() => {
     const s = socket.current;
 
-    const onConnect = () => {
-      setConnected(true);
-      // ถ้ามี room ล่าสุด → ขอ resume
-
-      //   const lastRoom = sessionStorage.getItem("chatchatchat.lastRoom");
-      //   if (lastRoom) {
-      //     s.emit("resume_session", { sessionId: sessionId.current });
-      //   }
-    };
     const onDisconnect = () => setConnected(false);
 
     const onReceiveMessage = (msg: ChatMessage) => {
@@ -59,7 +51,25 @@ export function useSocket() {
     const onRoomInfo = (info: RoomInfo) => {
       setRoomInfo(info);
       setRoom(info.room);
+      // เก็บ socket.id ที่ server ส่งกลับมา
+      if (info.socketId) {
+        setMySocketId(info.socketId);
+      }
     };
+
+    // เก็บ socket.id เมื่อเชื่อมต่อ (fallback ถ้า room_info ไม่ส่งมา)
+    const onConnect = () => {
+      setConnected(true);
+      // เก็บ socket.id ทันทีเมื่อเชื่อมต่อ
+      if (s.id) {
+        setMySocketId(s.id);
+      }
+    };
+
+    // ตั้งค่า socket.id ถ้าเชื่อมต่ออยู่แล้ว
+    if (s.connected && s.id) {
+      setMySocketId(s.id);
+    }
 
     const onRoomHistory = (list: ChatMessage[]) => {
       // แทนค่า history ทั้งชุดที่มาจาก server
@@ -134,6 +144,7 @@ export function useSocket() {
     messages,
     systemLogs,
     roomInfo,
+    mySocketId, // ส่ง socket.id ออกไปให้ใช้เปรียบเทียบ
     joinRoom,
     leaveRoom,
     sendMessage,
